@@ -9,6 +9,10 @@ Click on the version to see the complete list of commits in a release.
 
 ## [unreleased]
 
+### Fixed
+
+- Document Fonts dialog: generate font commands that work with LilyPond 2.25.4 and later, where `set-global-fonts` was removed. Previously the music font preview always showed the default font.
+
 ## [4.0.7] - 2026-05-29
 
 ### Fixed

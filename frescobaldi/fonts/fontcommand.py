@@ -377,6 +377,9 @@ class FontCommandWidget(QScrollArea):
             )
             return "\n".join(fontdefs), "\n".join(full_fontdefs)
 
+        if self.window().info.version() >= (2, 25, 4):
+            return self.generate_property_fonts_command()
+
         fontdefs, full_fontdefs = font_defs()
         cmd = template.replace('<<<fontdefinitions>>>', fontdefs)
         full_cmd = template.replace('<<<fontdefinitions>>>', full_fontdefs)
@@ -384,6 +387,62 @@ class FontCommandWidget(QScrollArea):
             cmd = self.lilypond_paper_block.replace('<<<command>>>', cmd)
         full_cmd = self.lilypond_paper_block.replace('<<<command>>>', full_cmd)
 
+        return cmd, full_cmd
+
+    def generate_property_fonts_command(self):
+        """
+        Generate the traditional font setting command for LilyPond >= 2.25.4,
+        where set-global-fonts has been removed in favor of assigning
+        fonts.<family> (2.25.4) or property-defaults.fonts.<family> (2.25.6)
+        in the \\paper block. As of 2.25.5 'roman' is called 'serif'.
+        Returns the regular and the "full" command like
+        generate_lily_command().
+        """
+        version = self.window().info.version()
+        prefix = (
+            'property-defaults.fonts'
+            if version >= (2, 25, 6)
+            else 'fonts'
+        )
+        serif = 'serif' if version >= (2, 25, 5) else 'roman'
+        selected = self.window().selected_font
+
+        fontdefs = []
+        layout = ''
+        if self.cb_music.isChecked():
+            music = selected('music')
+            brace = selected('brace')
+            fontdefs.append(f'  {prefix}.music = "{music}"')
+            if brace != music:
+                # There is no separate brace font anymore. Braces use the
+                # music font, so a different one has to be set explicitly.
+                fontdefs.append(f'  {prefix}.music-alt = "{brace}"')
+                layout = (
+                    "\\layout {\n"
+                    "  \\context {\n"
+                    "    \\Score\n"
+                    "    \\override SystemStartBrace.font-family = #'music-alt\n"
+                    "  }\n"
+                    "}"
+                )
+        for key, family, checkbox in (
+            (serif, 'roman', self.cb_roman),
+            ('sans', 'sans', self.cb_sans),
+            ('typewriter', 'typewriter', self.cb_typewriter),
+        ):
+            if checkbox.isChecked():
+                fontdefs.append(f'  {prefix}.{key} = "{selected(family)}"')
+
+        fontdefs = "\n".join(fontdefs)
+        full_cmd = self.lilypond_paper_block.replace(
+            '<<<command>>>', fontdefs)
+        if layout:
+            full_cmd += "\n" + layout
+        if self.cb_paper_block.isChecked():
+            cmd = full_cmd
+        else:
+            # The \layout block can't go inside the user's \paper block
+            cmd = fontdefs
         return cmd, full_cmd
 
     def generate_oll_command(self):
